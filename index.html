@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ObjectifCode — Jeu Codino</title>
+  <meta name="description" content="Jeu éducatif ObjectifCode : aide Codino à atteindre le point B en choisissant les bonnes réponses.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{--orange:#f97316;--grey:#f3f4f6;--dark:#0b1020;--ink:#374151;--panel:#ffffff;--good:#22c55e;--bad:#ef4444}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Ubuntu,Arial;background:var(--grey);color:var(--ink)}
+    img{max-width:100%;display:block}
+    header{position:sticky;top:0;z-index:10;background:#fff;border-bottom:2px solid #e5e7eb}
+    .head{max-width:1000px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;justify-content:space-between}
+    .brand{display:flex;align-items:center;gap:12px}
+    .brand img{width:42px;height:42px;border-radius:999px;object-fit:cover}
+    .brand span{font-weight:700}
+    .btn{cursor:pointer;font-family:inherit;border:none;border-radius:10px;padding:9px 14px;font-weight:700}
+    .btn.primary{background:var(--orange);color:#fff}
+    .wrap{max-width:1000px;margin:0 auto;padding:20px}
+
+    /* GAME */
+    .game{display:grid;grid-template-columns:1fr 360px;gap:20px}
+    @media(max-width:900px){.game{grid-template-columns:1fr}}
+
+    .road{position:relative;background:#fff;border-radius:16px;padding:18px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+    .milestones{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+    .tile{height:90px;border-radius:14px;background:#e5e7eb;position:relative;display:grid;place-items:center}
+    .tile.start::after{content:"A";position:absolute;right:10px;bottom:8px;font-size:12px;color:#6b7280}
+    .tile.finish::after{content:"B";position:absolute;right:10px;bottom:8px;font-size:12px;color:#6b7280}
+    .stop{position:absolute;bottom:10px;left:10px;width:22px;height:22px;border-radius:999px;background:#fff;border:2px solid #cbd5e1;display:grid;place-items:center;font-size:12px;color:#6b7280}
+
+    /* CODINO token as image */
+    .codino{--x:0;position:absolute;top:-70px;left:18px;transform:translateX(var(--x));transition:transform .45s ease}
+    .codino img{width:64px;height:64px;object-fit:contain;filter:drop-shadow(0 6px 14px rgba(0,0,0,.2))}
+
+    .hud{display:flex;align-items:center;gap:12px;margin-top:14px}
+    .progress{flex:1;height:10px;background:#e5e7eb;border-radius:999px;overflow:hidden}
+    .bar{height:100%;width:0;background:var(--orange);transition:width .45s ease}
+
+    .panel{background:var(--panel);border-radius:16px;padding:18px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+    .q{font-weight:700;margin-bottom:10px}
+    .media{border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;margin:10px 0}
+    .answers{display:grid;gap:10px}
+    .answer{background:#f9fafb;border:1px solid #e5e7eb;border-radius:12px;padding:12px 14px;text-align:left;cursor:pointer}
+    .answer:hover{background:#fff7ed;border-color:var(--orange)}
+    .answer.good{background:#ecfdf5;border-color:var(--good);color:#166534}
+    .answer.bad{background:#fef2f2;border-color:var(--bad);color:#991b1b}
+    .hint{margin-top:8px;font-size:13px;color:#6b7280;min-height:20px}
+
+    .end{display:grid;place-items:center;text-align:center;padding:20px}
+    .confetti{position:fixed;inset:0;pointer-events:none}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="head">
+      <div class="brand">
+        <!-- Remplace le src par ton fichier logo dans le repo -->
+        <img src="logo-objectifcode.png" alt="Logo ObjectifCode" />
+        <span>ObjectifCode — Codino</span>
+      </div>
+      <button id="resetBtn" class="btn primary">Recommencer</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <main class="game" role="application" aria-label="Jeu éducatif Code de la route">
+      <!-- BOARD -->
+      <section class="road" aria-label="Parcours avec 5 arrêts">
+        <div class="milestones">
+          <div class="tile start"><span class="stop">●</span></div>
+          <div class="tile"><span class="stop">1</span></div>
+          <div class="tile"><span class="stop">2</span></div>
+          <div class="tile"><span class="stop">3</span></div>
+          <div class="tile"><span class="stop">4</span></div>
+          <div class="tile finish"><span class="stop">5</span></div>
+        </div>
+        <div style="position:relative;margin-top:-70px;height:0">
+          <div id="codino" class="codino" role="img" aria-label="Mascotte Codino">
+            <!-- Remplace le src par ton fichier codino dans le repo -->
+            <img src="codino.png" alt="Codino" />
+          </div>
+        </div>
+        <div class="hud">
+          <div class="progress" aria-label="Progression"><div id="bar" class="bar"></div></div>
+          <div id="progressText" style="font-weight:600">0 / 5</div>
+        </div>
+      </section>
+
+      <!-- QUESTIONS PANEL -->
+      <aside class="panel" aria-live="polite">
+        <div id="question" class="q"></div>
+        <figure id="media" class="media"></figure>
+        <div id="answers" class="answers"></div>
+        <div id="hint" class="hint"></div>
+      </aside>
+    </main>
+
+    <footer style="text-align:center;margin-top:24px;color:#6b7280;font-size:13px">© 2025 ObjectifCode — Jeu Codino</footer>
+  </div>
+
+  <canvas id="confetti" class="confetti"></canvas>
+
+  <script>
+    // --- Données : 5 questions + image illustrant la situation ---
+    // Remplace les valeurs img par tes photos (ex: assets/q1.jpg ...)
+    const QUESTIONS = [
+      { img: 'assets/q1-stop.jpg', text: "À ce panneau STOP, que dois‑je faire ?",
+        answers:[
+          {label:"Marquer l'arrêt puis céder la priorité", correct:true, hint:"Arrêt complet obligatoire."},
+          {label:"Ralentir si une voiture arrive", correct:false, hint:"Le STOP impose l'arrêt, pas seulement ralentir."},
+          {label:"Passer si la voie est dégagée", correct:false, hint:"Toujours s'arrêter."}
+        ]},
+      { img: 'assets/q2-pluie-autoroute.jpg', text: "Sous la pluie sur autoroute (au lieu de 130), la vitesse max est…",
+        answers:[
+          {label:"110 km/h", correct:true, hint:"Oui, 110 par temps de pluie."},
+          {label:"120 km/h", correct:false, hint:"Trop élevé sous pluie."},
+          {label:"100 km/h", correct:false, hint:"Ce n'est pas la valeur réglementaire."}
+        ]},
+      { img: 'assets/q3-ligne-continue.jpg', text: "Face à une ligne continue, puis‑je la franchir ?",
+        answers:[
+          {label:"Non, je reste dans ma voie", correct:true, hint:"Franchissement interdit."},
+          {label:"Oui pour dépasser un cycliste", correct:false, hint:"Situation très encadrée : ici c'est non."},
+          {label:"Oui si personne n'arrive", correct:false, hint:"Toujours non."}
+        ]},
+      { img: 'assets/q4-feu-orange.jpg', text: "Au feu orange fixe, je dois…",
+        answers:[
+          {label:"M'arrêter sauf impossibilité de sécurité", correct:true, hint:"On s'arrête si possible en sécurité."},
+          {label:"Accélérer pour ne pas gêner", correct:false, hint:"Non, on anticipe l'arrêt."},
+          {label:"Continuer sans ralentir", correct:false, hint:"Dangereux."}
+        ]},
+      { img: 'assets/q5-ville-50.jpg', text: "En agglomération, la vitesse maximale par défaut est…",
+        answers:[
+          {label:"50 km/h", correct:true, hint:"Sauf indication contraire."},
+          {label:"60 km/h", correct:false, hint:"Trop rapide en ville."},
+          {label:"40 km/h", correct:false, hint:"Pas la valeur par défaut."}
+        ]},
+    ];
+
+    // --- Etat ---
+    let index = 0;      // question courante
+    let pos = 0;        // position sur 0..5
+
+    // --- Références DOM ---
+    const codino = document.getElementById('codino');
+    const bar = document.getElementById('bar');
+    const progressText = document.getElementById('progressText');
+    const qEl = document.getElementById('question');
+    const mediaEl = document.getElementById('media');
+    const answersEl = document.getElementById('answers');
+    const hintEl = document.getElementById('hint');
+    const resetBtn = document.getElementById('resetBtn');
+
+    function updateBoard(){
+      const tw = document.querySelector('.milestones .tile').getBoundingClientRect().width + 12; // gap
+      codino.style.setProperty('--x', Math.min(5, pos) * tw + 'px');
+      bar.style.width = (pos/5*100)+'%';
+      progressText.textContent = pos + ' / 5';
+    }
+
+    function renderQuestion(){
+      const q = QUESTIONS[index];
+      qEl.textContent = q.text;
+      mediaEl.innerHTML = q.img ? `<img src="${q.img}" alt="Illustration de la situation"/>` : '';
+      answersEl.innerHTML = '';
+      hintEl.textContent = '';
+
+      q.answers.forEach((a)=>{
+        const b = document.createElement('button');
+        b.className = 'answer';
+        b.textContent = a.label;
+        b.addEventListener('click', ()=>onAnswer(a, b));
+        answersEl.appendChild(b);
+      });
+    }
+
+    function onAnswer(answer, btn){
+      // Mauvaise réponse : on affiche l'indice, on bloque le bouton cliqué
+      if(!answer.correct){
+        btn.classList.add('bad');
+        btn.disabled = true; // reste sur la même question tant que pas correct
+        hintEl.textContent = '❌ ' + (answer.hint || 'Réessaie en analysant bien la photo.');
+        return;
+      }
+      // Bonne réponse : on avance le pion et on passe à la suivante
+      btn.classList.add('good');
+      hintEl.textContent = '✅ ' + (answer.hint || 'Bien joué !');
+      pos = Math.min(5, pos + 1);
+      updateBoard();
+
+      // Fin ?
+      if(pos >= 5){
+        finish();
+        return;
+      }
+
+      // Question suivante après petite pause
+      index++;
+      setTimeout(renderQuestion, 600);
+    }
+
+    function finish(){
+      // Message final + confettis
+      qEl.innerHTML = 'Bravo 🎉 ! Tu as <strong>déposé Codino à sa destination</strong>.';
+      mediaEl.innerHTML = '';
+      answersEl.innerHTML = '';
+      hintEl.textContent = '';
+      shootConfetti();
+    }
+
+    function reset(){
+      index = 0; pos = 0;
+      updateBoard();
+      renderQuestion();
+    }
+
+    resetBtn.addEventListener('click', reset);
+
+    // --- Confettis mini ---
+    function shootConfetti(){
+      const c = document.getElementById('confetti');
+      const ctx = c.getContext('2d');
+      c.width = innerWidth; c.height = innerHeight;
+      const parts = Array.from({length:120}, ()=>({
+        x: Math.random()*c.width,
+        y: -10-Math.random()*c.height/2,
+        s: 2+Math.random()*4,
+        vx: -1+Math.random()*2,
+        vy: 2+Math.random()*3,
+        a: Math.random()*360
+      }));
+      let t=0; const anim = ()=>{
+        ctx.clearRect(0,0,c.width,c.height);
+        parts.forEach(p=>{
+          p.x+=p.vx; p.y+=p.vy; p.a+=4; if(p.y>c.height+20) p.y=-10;
+          ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.a*Math.PI/180);
+          ctx.fillStyle = ['#f97316','#f59e0b','#84cc16','#22c55e','#06b6d4','#a855f7'][p.a%6|0];
+          ctx.fillRect(-p.s/2,-p.s/2,p.s,p.s*2); ctx.restore();
+        });
+        t++; if(t<240) requestAnimationFrame(anim); else ctx.clearRect(0,0,c.width,c.height);
+      };
+      anim();
+    }
+
+    // Init
+    updateBoard();
+    renderQuestion();
+  </script>
+</body>
+</html>
